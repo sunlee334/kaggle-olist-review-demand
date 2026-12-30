@@ -21,7 +21,7 @@ The [paired comparisons](results/benchmark.csv) use four-week blocks and 5,000 d
 
 The [category table](results/categories.csv) also shows what happens when one category leaves the evaluation. I removed its errors and orders while keeping the forecasts fixed. At the original cutoff, all 15 changes stayed positive, ranging from +0.102 to +0.608 points. With a one-week delay, excluding computer accessories or sports and leisure reversed the sign.
 
-The same weeks informed earlier comparisons. This exploratory analysis supports keeping order history as the benchmark. The [study plan](openspec/changes/benchmark-review-forecasts/design.md) describes the decision criterion. A new period with observed review publication times would test whether the result holds.
+The same weeks informed earlier comparisons. This exploratory analysis supports keeping order history as the benchmark. The [study plan](openspec/changes/archive/2026-12-30-benchmark-review-forecasts/design.md) describes the decision criterion. A new period with observed review publication times would test whether the result holds.
 
 ## How much does overall sentiment add after ratings?
 
@@ -85,6 +85,8 @@ A next experiment should use independent Portuguese annotations to check both mi
 On December 30, 2026, I cleared the saved outputs and ran [the notebook](research.ipynb) on a Kaggle CPU with Olist v2. The change in WAPE was +0.04372 percentage points, with a 95% block bootstrap interval of −0.01641 to +0.12585. All three values matched the local run to five decimal places.
 
 I ran the expanded notebook on a Kaggle CPU with the same data. Adding topic scores changed WAPE by +0.00734 percentage points with the original cutoff and −0.01573 points with an extra week of delay. Both pairs of model errors, both differences, and all four interval bounds matched the local [forecast comparisons](results/topic_contrasts.csv) to five decimal places.
+
+The third Kaggle CPU run reproduced the full model comparison. The WAPE changes were +0.36630 points at the original cutoff and +0.10908 with the additional week. Both changes, the four interval bounds, and the ranges after excluding one category matched [the local estimates](results/benchmark.csv) and [category results](results/categories.csv) to five decimal places.
 
 ### Run locally
 
