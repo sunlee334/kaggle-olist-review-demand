@@ -1,42 +1,46 @@
-# 고객 리뷰를 읽으면 다음 주 주문량을 더 잘 예측할까?
+# Can customer reviews improve next week's order forecast?
 
-**이번 분석에서는 감성 점수를 추가할 근거가 부족했다.** 브라질 Olist의 15개 상품군을 26주 동안 예측한 결과, 주문 이력과 리뷰 수, 평점을 사용한 모델의 오차는 20.575%였다. 포르투갈어 감성 점수까지 추가하면 20.618%였다.
+**Adding sentiment scores did not reliably improve forecasts.** Across 15 product categories and 26 weeks on Olist, a Brazilian marketplace, forecast error was 20.575% using order history, review counts, and ratings. Adding a sentiment score for Portuguese review text raised the error to 20.618%.
 
-[실행 결과가 포함된 영문 노트북](research.ipynb) · [모델별 오차](results/metrics.csv) · [주별 집계](results/weekly.csv) · [데이터](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+[Notebook with results](research.ipynb) · [Model errors](results/metrics.csv) · [Weekly totals](results/weekly.csv) · [Kaggle dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 
-![리뷰 감성 추가 전후 예측 오차와 세 가지 조건의 차이 구간](results/comparison.png)
+![Forecast errors by model and 95% intervals for the change in error after adding sentiment under three scenarios](results/comparison.png)
 
-## 어떤 결정을 바꿀 수 있을까?
+## Which model would I use for inventory planning?
 
-이 자료에서 재고 계획용 모델을 하나 고른다면 주문 이력 회귀모형을 유지하겠다. 4주 이동평균의 가중 절대 백분율 오차(WAPE)는 23.402%, 주문 이력 회귀모형은 20.324%였다. 감성의 기여도는 동일한 입력에 감성만 추가한 두 회귀모형을 비교했다.
+I would keep the regression model that uses order history alone. Its weighted absolute percentage error (WAPE) was 20.324%, compared with 23.402% for a four-week moving average.
 
-| 감성 추가 전후 비교 | WAPE 변화(%p) | 95% 구간(%p) |
+To isolate the value of sentiment, I compared two regressions that both used order history, review counts, and ratings. Only the second included sentiment. The table reports the difference in WAPE in percentage points. A negative change means a better forecast.
+
+| Evaluation | Change in WAPE | 95% bootstrap interval |
 |---|---:|---:|
-| 기본 분석 | +0.0437 | −0.0164 ~ +0.1258 |
-| 리뷰를 한 주 늦게 사용 | +0.0072 | −0.0597 ~ +0.0874 |
-| 마지막 주 제외 | +0.0484 | −0.0221 ~ +0.1272 |
+| Primary analysis | +0.0437 | −0.0164 to +0.1258 |
+| Delay reviews by one more week | +0.0072 | −0.0597 to +0.0874 |
+| Exclude the final week | +0.0484 | −0.0221 to +0.1272 |
 
-음수일 때 오차가 줄어든다. 모든 구간에 0이 포함된다. 이 자료에서 사용한 단어 목록의 한계와 짧은 평가 기간 때문에, 다른 감성 모형이나 다른 시장에서도 효과가 없다고 결론 내릴 수는 없다.
+All three intervals include zero. The short evaluation period and the limited vocabulary of the sentiment dictionary restrict what we can infer about other models or markets.
 
-## 실험 설계
+## Study design
 
-1. 2017년 1월 2일부터 2018년 8월 26일까지 86주를 구성했다. 첫 학습 구간에서 주문이 많은 15개 상품군을 고정했다. 한 주문의 같은 상품군은 한 번만 세고 주문이 없는 주도 포함했다. 대상은 구매 시점의 주문 건수다. 후속 배송 상태로 과거 주문을 걸러내지 않았다.
-2. 리뷰 하나를 여러 상품군에 중복 귀속하지 않도록 상품군을 특정할 수 있는 주문의 리뷰만 사용했다. 응답 시각이 지난 후기만 반영했고, 실제 게시 시각은 관찰할 수 없어 한 주 더 늦춘 경우도 계산했다. 최초 5주는 입력 이력을 확보하는 데 썼다.
-3. 제목과 본문을 정규화하고 긍정·부정 어휘와 부정 표현을 이용해 −1, 0, +1을 부여했다. [상품군별 집계](results/coverage.csv)에서 리뷰 74,733건 중 텍스트가 있는 건은 31,765건, 0이 아닌 감성 점수는 19,719건이다. 0에는 어휘 미검출과 상쇄가 섞인다.
-4. 매주 월요일에 과거 자료로 표준화와 릿지 회귀를 다시 학습했다. 모든 회귀에는 상품군 표시 변수를 포함했다. 직전 4주의 주문량과 평균에 리뷰량, 평점, 감성을 차례로 더했다. 2018년 2월 26일부터 26주간 390개 예측값에 해당하는 32,003건의 주문·상품군 조합을 평가했다.
-5. WAPE는 절대오차 합을 관측 주문량 합으로 나눈 백분율이다. 주별 오차 차이와 관측량을 함께 4주 블록으로 5,000회 재표집했다. 구간은 각 표본의 WAPE 차이에서 2.5%, 97.5% 분위수를 구한 값이다. 상품군을 서로 독립으로 가정하지 않는다.
+1. **Count orders by week.** The data cover 86 weeks from January 2, 2017, through August 26, 2018. I fixed the 15 categories with the most orders in the initial training period. Each order counted once per category, even if it contained several items in that category. I kept weeks with zero orders and counted purchases regardless of their eventual delivery status.
+2. **Align reviews with the forecast date.** I used reviews only when I could assign the order to a single category. Each forecast included only reviews with a response timestamp before the forecast date. The dataset lacks publication times, so I also tested a one-week delay. The first five weeks supplied the history for the model inputs.
+3. **Score the text.** I normalized titles and comments, then used positive and negative words and negation rules to assign −1, 0, or +1. Of [74,733 reviews](results/coverage.csv), 31,765 contained text and 19,719 received a nonzero score. A zero can mean that the dictionary found no matches or that opposing terms canceled out.
+4. **Forecast one week ahead.** Each Monday, I refit the scaler and ridge regression using past observations. Each regression included category indicators, the previous four weekly order counts, and their mean. I added review counts, ratings, and sentiment in turn. The 26 weeks starting February 26, 2018, yielded 390 forecasts covering 32,003 order and category pairs.
+5. **Estimate uncertainty.** WAPE equals the sum of absolute errors divided by total observed orders, expressed as a percentage. I resampled weekly differences in absolute error and weekly order totals together in four-week blocks. The 95% interval uses the 2.5th and 97.5th percentiles of the WAPE differences across 5,000 draws. This approach keeps categories together within each week.
 
-## 한계와 다음 실험
+## Limitations and next experiment
 
-관측 종료 직전의 주문량 저하를 고려해 마지막 주를 제외하고, 블록 길이를 2·4·6·8주로 바꾸어도 해석은 같았다. [추가 검증표](results/stress.csv)에서 확인할 수 있다. 이 구간은 관측된 예측 오차의 변동을 반영하며 모델 선택의 불확실성까지 포괄하지 않는다.
+Order volume dropped near the end of the dataset. [Sensitivity checks](results/stress.csv) gave the same interpretation when I excluded the final week or used blocks of 2, 4, 6, or 8 weeks. The intervals capture variation in the observed forecast errors. They exclude uncertainty about model selection.
 
-다음 실험에서는 배송 불만과 상품 자체 평가를 분리하고, 별도 포르투갈어 표본에 사람이 붙인 감성 라벨로 측정 품질부터 확인할 필요가 있다. 이미 관측한 26주에 맞춰 어휘를 고르면 새 평가 기간이 필요하다.
+The next experiment should separate delivery complaints from product evaluations and validate sentiment scores against human labels on an independent sample of Portuguese reviews. Tuning the dictionary on these 26 weeks would require a new evaluation period.
 
-## 재현 방법
+## Reproduce the results
 
-2026년 12월 30일에 [이 노트북](research.ipynb)의 저장된 출력을 지우고 Kaggle CPU 환경에서 Olist v2를 연결해 처음부터 실행했다. 감성 점수 추가에 따른 WAPE 변화는 +0.04372%p, 95% 블록 부트스트랩 구간은 −0.01641~+0.12585%p로 로컬 결과와 소수점 다섯째 자리까지 일치했다.
+On December 30, 2026, I cleared the saved outputs and ran [the notebook](research.ipynb) on a Kaggle CPU with Olist v2. The change in WAPE was +0.04372 percentage points, with a 95% block bootstrap interval of −0.01641 to +0.12585. All three values matched the local run to five decimal places.
 
-[이 저장소](https://github.com/sunlee334/kaggle-olist-review-demand) 루트에서 Python 3.12와 curl을 사용한다.
+### Run locally
+
+Install Python 3.12 and `curl`. Run these commands from the [repository root](https://github.com/sunlee334/kaggle-olist-review-demand).
 
 ```bash
 python3.12 -m venv .venv
@@ -47,11 +51,14 @@ python reproduce.py
 python build_notebook.py
 ```
 
-- [inputs.py](inputs.py)는 Kaggle `olistbr/brazilian-ecommerce` v2 공개 ZIP에서 필요한 파일만 읽고 각 파일의 SHA-256을 검증한다. 직접 내려받은 원본 ZIP도 `data/raw.zip`에 둘 수 있다. 원본과 개인 단위 자료는 Git에 포함하지 않는다.
-- [study.py](study.py)가 분석 로직과 비교를 정의한다. [reproduce.py](reproduce.py)는 집계 CSV와 그림을 다시 만들고 [build_notebook.py](build_notebook.py)는 분석 코드와 해설을 한 파일에 넣어 처음부터 실행한다. 다른 운영체제와 수치 라이브러리에서는 마지막 자릿수가 달라질 수 있다.
-- Kaggle에서는 원본 데이터셋을 **Add Input**으로 연결하고 [research.ipynb](research.ipynb)를 가져와 **Run All**로 실행하면 된다. 네트워크나 GPU가 필요하지 않다.
-- [시점 검증](checks/README.md)에서 주차 경계 증명, 실제 코드와의 대조, 검증 재실행 방법을 확인할 수 있다.
+- [inputs.py](inputs.py) reads only the required files from the public Kaggle archive `olistbr/brazilian-ecommerce` v2 and verifies their SHA-256 checksums. If you already have the original ZIP, place it at `data/raw.zip`. Git excludes the raw archive and individual records.
+- [study.py](study.py) defines the analysis and model comparisons. [reproduce.py](reproduce.py) regenerates the aggregate CSV files and chart. [build_notebook.py](build_notebook.py) combines the code and commentary in one notebook and runs every cell. The last digits may vary across operating systems and numerical libraries.
+- The [review timing checks](checks/README.md) document the proof of the weekly cutoff, comparisons with the Python implementation, and commands to repeat the checks.
 
-## 출처
+### Run on Kaggle
 
-Olist, [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), v2, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). 비상업적 연구용으로 주문·후기 시점을 정렬하고 상품군별로 가공했다. 원자료에서 파생한 집계표와 그림은 동일한 CC BY-NC-SA 4.0 조건으로 제공한다.
+Use **Add Input** to attach the original dataset, import [research.ipynb](research.ipynb), and select **Run All**. The notebook runs on a CPU with internet access disabled.
+
+## Data and license
+
+Olist, [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), v2, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). This noncommercial study aligns orders and reviews by date and aggregates them by product category. The derived tables and chart carry the same CC BY-NC-SA 4.0 license.
