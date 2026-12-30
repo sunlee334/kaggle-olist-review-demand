@@ -69,3 +69,57 @@ def comparison(tables, stress):
     fig.text(.035, .099, bottom, size=10.5, color=ink)
     fig.text(.035, .039, suffix, size=9, color=muted)
     return fig
+
+
+def topic_chart(tables):
+    """Compare a descriptive training check with held-out weekly forecast errors."""
+    ratings = tables["topic_ratings"]
+    weekly = tables["topic_weekly"].query("delay_weeks == 0").sort_values("week")
+    dates = pd.to_datetime(weekly.week)
+    delta = 100 * (weekly.aspects - weekly.mentions) / weekly.actual
+    ink, gray, teal, bronze, grid = "#102d40", "#536979", "#006f69", "#a34b17", "#dbe6e8"
+    fig = plt.figure(figsize=(12, 6), facecolor="#fcfdfc")
+    fig.text(.035, .91, "Do separate product and delivery scores help?", size=20,
+             color=ink, weight="bold")
+    fig.text(.035, .838, "OLIST    /    Overall review ratings in training    /    Next-week order forecasts in evaluation",
+             color=gray, size=10.5)
+    fig.text(.035, .735, "Mean stars by topic score", color=ink, weight="bold", size=12)
+    fig.text(.51, .735, "Weekly change in forecast error", color=ink, weight="bold", size=12)
+    fig.text(.035, .683, "Reviews with an unambiguous topic cue", size=10, color=gray)
+    fig.text(.51, .683, f"Lower error in {(delta < 0).sum()} of {len(delta)} weeks   /   WAPE, percentage points",
+             color=gray, size=10)
+    left = fig.add_axes([.124, .255, .313, .35])
+    right = fig.add_axes([.563, .255, .385, .35])
+    for ax in (left, right):
+        ax.set_facecolor("none")
+        ax.spines[:].set_visible(False)
+        ax.tick_params(length=0, labelsize=10, pad=7, colors=gray)
+        ax.set_axisbelow(True)
+    left.grid(axis="x", lw=.8, color=grid)
+    left.set_xlim(.85, 5.15)
+    left.set_xticks([1, 2, 3, 4, 5])
+    left.set_ylim(1.55, -.69)
+    left.set_yticks([0, 1], ["Product", "Delivery"])
+    for val, color, marker, name in [(-1, bronze, "v", "Negative"), (0, gray, "o", "Zero"), (1, teal, "^", "Positive")]:
+        levels = ratings.loc[ratings.polarity == val].set_index("topic")
+        stars = levels.loc[["product", "delivery"], "mean_stars"]
+        left.scatter(stars, [0, 1], color=color, marker=marker, s=72, label=name)
+        for y, mean in enumerate(stars):
+            left.annotate(f"{mean:.2f}", (mean, y), xytext=(0, 11),
+                          textcoords="offset points", ha="center", fontsize=10, color=ink)
+    left.legend(loc="upper center", bbox_to_anchor=(.42, -.125), ncol=3,
+                fontsize=9, handletextpad=.18, columnspacing=.7, frameon=False, labelcolor=ink)
+    right.grid(axis="y", lw=.8, color=grid)
+    right.axhline(0, color=ink, lw=1)
+    right.bar(range(len(delta)), delta, width=.72, color=[teal if d < 0 else bronze for d in delta])
+    right.set_xlim(-.8, len(delta) - .2)
+    right.set_ylim(-.2, .32)
+    right.set_yticks([-.2, -.1, 0, .1, .2, .3])
+    ticks = [0, 5, 10, 15, 20, 25]
+    right.set_xticks(ticks, dates.iloc[ticks].dt.strftime("%d %b"), fontsize=9)
+    fig.text(.563, .165, "Below zero favors adding topic scores.", size=9.5, color=ink)
+    fig.text(.035, .091, "Both forecasts include overall sentiment, ratings and topic frequency. Each bar uses that week's order count.",
+             size=10.2, color=ink)
+    fig.text(.035, .039, "Stars describe the full review. A zero score can mean no matching sentiment word or an equal balance of positive and negative hits.",
+             size=9.2, color=gray)
+    return fig
