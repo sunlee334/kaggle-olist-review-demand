@@ -10,7 +10,7 @@ Lean proves the window bounds for every input that satisfies these assumptions. 
 
 ## Verification results
 
-- The Lean kernel rechecked 19 declarations against the model of the code at `f9ebb09`. The model used no extra axioms and left no proofs unfinished. A separate finite check covered 720 combinations.
+- The Lean kernel rechecked 19 declarations against the model of the code at `4a411fa`. The category analysis uses the same forecasts and cutoff. The model used no extra axioms and left no proofs unfinished. A separate finite check covered 720 combinations.
 - Each of the six deliberate changes to a copy of the model caused a proof or check to fail. Detecting a change does not by itself prove the altered statement false.
 - The Python implementation agreed with the model on 20 boundary cases and 256 generated cases. Eight separate caller examples also matched. These comparisons cover the cases tested. Neither the Python indices nor the model impose a fixed bit width.
 

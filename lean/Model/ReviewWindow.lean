@@ -1,7 +1,7 @@
 /-!
-Source read at f9ebb09. This checks review-row selection in study.py:142-162
-(features) for the dense Monday panel built by make_panel at study.py:109-138
-and the delays passed by run at study.py:215-216. Week 0 is 2017-01-02.
+Source read at 4a411fa. This checks review-row selection in study.py:142-162
+(features) for the dense Monday panel built by make_panel at study.py:101-139
+and the delays passed by run at study.py:256-257. Week 0 is 2017-01-02.
 Within each category there is one row per week, including empty weeks.
 A positive group shift moves each observation forward, and the trailing
 rolling window includes the current shifted row. Assume the panel contains
