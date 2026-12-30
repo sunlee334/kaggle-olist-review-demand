@@ -49,7 +49,7 @@ Each row adds two topic polarity scores to an otherwise identical model with bot
 | None | 20.6827% | 20.6900% | +0.0073 | −0.0395 to +0.0495 |
 | One week | 20.4485% | 20.4328% | −0.0157 | −0.0496 to +0.0163 |
 
-The [six exploratory contrasts](results/topic_contrasts.csv) separate mention frequency from sentiment. The [weekly errors](results/topic_weekly.csv) use the same forecast origins as the original study. Each bootstrap draw keeps the models paired and preserves all categories within a week. This [moving block approach](https://doi.org/10.1214/aos/1176347265) gives individual intervals. The comparisons share the same evaluation weeks.
+The estimated change reverses direction when reviews arrive a week later. Both intervals include zero. The [six exploratory contrasts](results/topic_contrasts.csv) separate mention frequency from sentiment. The [weekly errors](results/topic_weekly.csv) use the same forecast origins as the original study. Each bootstrap draw keeps the models paired and preserves all categories within a week. This [moving block approach](https://doi.org/10.1214/aos/1176347265) gives individual intervals.
 
 ## Limitations and next experiment
 
@@ -60,6 +60,8 @@ A next experiment should use independent Portuguese annotations to check both mi
 ## Reproduce the results
 
 On December 30, 2026, I cleared the saved outputs and ran [the notebook](research.ipynb) on a Kaggle CPU with Olist v2. The change in WAPE was +0.04372 percentage points, with a 95% block bootstrap interval of −0.01641 to +0.12585. All three values matched the local run to five decimal places.
+
+I ran the expanded notebook on a Kaggle CPU with the same data. Adding topic scores changed WAPE by +0.00734 percentage points with the original cutoff and −0.01573 points with an extra week of delay. Both pairs of model errors, both differences, and all four interval bounds matched the local [forecast comparisons](results/topic_contrasts.csv) to five decimal places.
 
 ### Run locally
 
