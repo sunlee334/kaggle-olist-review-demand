@@ -1,27 +1,28 @@
 /-!
-Source read at a66ad9e. This checks review-row selection in study.py:90-106
-(features) for the dense Monday panel built by make_panel at study.py:67-87
-and the delays passed by run at study.py:157-158. Week 0 is 2017-01-02.
+Source read at f9ebb09. This checks review-row selection in study.py:142-162
+(features) for the dense Monday panel built by make_panel at study.py:109-138
+and the delays passed by run at study.py:215-216. Week 0 is 2017-01-02.
 Within each category there is one row per week, including empty weeks.
 A positive group shift moves each observation forward, and the trailing
 rolling window includes the current shifted row. Assume the panel contains
-finite counts and no extra missing entries. Membership tracks an observation
+finite counts and no extra missing entries. The topic features in
+study.py:157-160 reuse the same shifted rows. Membership tracks an observation
 by answer week, without assumptions about when it became visible online.
 
 ## Approximations
 
-- exact `features` study.py:92-93: the caller supplies an integer delay, with
+- exact `features` study.py:144-145: the caller supplies an integer delay, with
   invalid delays and rows outside the output both represented by none.
-- exact `features` study.py:98-99: for an ordered category the inclusive endpoints
+- exact `features` study.py:150-151: for an ordered category the inclusive endpoints
   follow from shifting by 1 + delay before taking four trailing positions.
-- exact `features` study.py:106: discard the first five weeks for both delays.
+- exact `features` study.py:162: discard the first five weeks for both delays.
 - over `features` study.py:13-14: Lean Int also admits hypothetical weeks past
   index 85 or before 0. Results for those rows are outside the observed panel.
 -/
 
 namespace ReviewWindow
 
-/-- study.py:90-106. Inclusive source positions for each retained target row. -/
+/-- study.py:142-162. Inclusive source positions for each retained target row. -/
 def features (t d : Int) : Option (Int × Int) :=
   if (d = 0 ∨ d = 1) ∧ t ≥ 5 then
     let shift := 1 + d

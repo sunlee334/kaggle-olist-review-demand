@@ -4,13 +4,13 @@ For a forecast in week `t`, the review window covers exactly four weeks, from `t
 
 ## Assumptions and scope
 
-The `features` function in `study.py` keeps target weeks starting at week 5. Each category has one row per week in Monday order. A week with no orders or reviews has a zero count for that measure. The model assumes that a positive pandas shift retrieves earlier rows and that a trailing sum includes the current row.
+The product and delivery features use the same four-week window as all other review features. The `features` function in `study.py` keeps target weeks starting at week 5. Each category has one row per week in Monday order. A week with no orders or reviews has a zero count for that measure. The model assumes that a positive pandas shift retrieves earlier rows and that a trailing sum includes the current row.
 
 Lean proves the window bounds for every input that satisfies these assumptions. The model uses unbounded integers. The observed panel covers weeks 0 through 85, so only those weeks have an interpretation in this study.
 
 ## Verification results
 
-- The Lean kernel rechecked 19 declarations against the model of the code at `a66ad9e`. The model used no extra axioms and left no proofs unfinished. A separate finite check covered 720 combinations.
+- The Lean kernel rechecked 19 declarations against the model of the code at `f9ebb09`. The model used no extra axioms and left no proofs unfinished. A separate finite check covered 720 combinations.
 - Each of the six deliberate changes to a copy of the model caused a proof or check to fail. Detecting a change does not by itself prove the altered statement false.
 - The Python implementation agreed with the model on 20 boundary cases and 256 generated cases. Eight separate caller examples also matched. These comparisons cover the cases tested. Neither the Python indices nor the model impose a fixed bit width.
 
