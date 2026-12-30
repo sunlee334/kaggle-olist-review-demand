@@ -1,4 +1,3 @@
-"""Paired forecasts and scoring on synthetic category weeks."""
 import numpy as np
 import pandas as pd
 import pytest

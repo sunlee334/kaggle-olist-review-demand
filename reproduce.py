@@ -3,7 +3,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from inputs import prepare_local
 from study import run
-from report import comparison, stress_checks, topic_chart
+from report import comparison, stress_checks, topic_chart, category_chart
 
 
 if __name__ == "__main__":
@@ -16,5 +16,8 @@ if __name__ == "__main__":
     plt.close(fig)
     fig = topic_chart(tables)
     fig.savefig(folder / "topics.png", dpi=160)
+    plt.close(fig)
+    fig = category_chart(tables)
+    fig.savefig(folder / "categories.png", dpi=160)
     plt.close(fig)
     print(tables["contrasts"].to_string(index=False))

@@ -51,7 +51,7 @@ def build():
             assert cell.execution_count is not None
             outputs.extend(cell.outputs)
     assert all(out.output_type != "error" for out in outputs)
-    assert sum("image/png" in out.get("data", {}) for out in outputs) == 2
+    assert sum("image/png" in out.get("data", {}) for out in outputs) == 3
     nb.validate(doc)
     nb.write(doc, "research.ipynb")
 

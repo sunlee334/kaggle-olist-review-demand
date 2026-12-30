@@ -1,12 +1,35 @@
 # Can customer reviews improve next week's order forecast?
 
-**Adding sentiment scores did not reliably improve forecasts.** Across 15 product categories and 26 weeks on Olist, a Brazilian marketplace, forecast error was 20.575% using order history, review counts, and ratings. Adding a sentiment score for Portuguese review text raised the error to 20.618%.
+**I would use order history alone.** Across 15 product categories and 26 weeks on Olist, a Brazilian marketplace, its weighted absolute percentage error (WAPE) was 20.324%. Adding all review features raised it to 20.690%. The uncertainty interval allows for a gain or a loss.
 
-[Notebook with results](research.ipynb) · [Model errors](results/metrics.csv) · [Weekly totals](results/weekly.csv) · [Kaggle dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+[Notebook with results](research.ipynb) · [Order history vs. all reviews](results/benchmark.csv) · [Model errors](results/metrics.csv) · [Weekly totals](results/weekly.csv) · [Kaggle dataset](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+
+## Do reviews improve the forecast?
+
+The full model adds review and comment counts, ratings, overall sentiment, topic mentions, and topic sentiment to the order model. Both models predict the same 390 category and week combinations. The following comparison measures the combined value of these inputs.
+
+| Extra review delay | Order WAPE | Full WAPE | Change in points | 95% block interval | Weeks with lower error |
+|---|---:|---:|---:|---:|---:|
+| None | 20.324% | 20.690% | +0.366 | −0.192 to +0.820 | 12 of 26 |
+| One week | 20.324% | 20.433% | +0.109 | −0.317 to +0.868 | 13 of 26 |
+
+The [paired comparisons](results/benchmark.csv) use four-week blocks and 5,000 draws. All intervals still included zero when I used two, six, or eight weeks per block or omitted the final week. A lower error for the full model would give a negative change.
+
+![Category contributions and error changes after removing one category. Only the delayed analysis changes sign when removing computer accessories or sports and leisure.](results/categories.png)
+
+**How much does the category mix matter?** Computer accessories contributed +0.273 points to the pooled change. Health and beauty contributed −0.160. Each contribution divides the category's change in absolute error by the full count of 32,003 order and category pairs, then multiplies by 100.
+
+The [category table](results/categories.csv) also shows what happens when one category leaves the evaluation. I removed its errors and orders while keeping the forecasts fixed. At the original cutoff, all 15 changes stayed positive, ranging from +0.102 to +0.608 points. With a one-week delay, excluding computer accessories or sports and leisure reversed the sign.
+
+The same weeks informed earlier comparisons. This exploratory analysis supports keeping order history as the benchmark. The [study plan](openspec/changes/benchmark-review-forecasts/design.md) describes the decision criterion. A new period with observed review publication times would test whether the result holds.
+
+## How much does overall sentiment add after ratings?
+
+Forecast error was 20.575% using order history, review counts, and ratings. Adding a sentiment score for Portuguese review text raised the error to 20.618%.
 
 ![Forecast errors by model and 95% intervals for the change in error after adding sentiment under three scenarios](results/comparison.png)
 
-## Which model would I use for inventory planning?
+### Which model would I use for inventory planning?
 
 I would keep the regression model that uses order history alone. Its weighted absolute percentage error (WAPE) was 20.324%, compared with 23.402% for a four-week moving average.
 
@@ -77,7 +100,7 @@ python build_notebook.py
 ```
 
 - [inputs.py](inputs.py) reads only the required files from the public Kaggle archive `olistbr/brazilian-ecommerce` v2 and verifies their SHA-256 checksums. If you already have the original ZIP, place it at `data/raw.zip`. Git excludes the raw archive and individual records.
-- [study.py](study.py) defines the analysis and model comparisons. [reproduce.py](reproduce.py) regenerates the aggregate CSV files and both charts. [build_notebook.py](build_notebook.py) combines the code and commentary in one notebook and runs every cell. The last digits may vary across operating systems and numerical libraries.
+- [study.py](study.py) defines the analysis and model comparisons. [reproduce.py](reproduce.py) regenerates the aggregate CSV files and all three charts. [build_notebook.py](build_notebook.py) combines the code and commentary in one notebook and runs every cell. The last digits may vary across operating systems and numerical libraries.
 - The [review timing checks](checks/README.md) document the proof of the weekly cutoff, comparisons with the Python implementation, and commands to repeat the checks.
 
 ### Run on Kaggle

@@ -123,3 +123,57 @@ def topic_chart(tables):
     fig.text(.035, .039, "Stars describe the full review. A zero score can mean no matching sentiment word or an equal balance of positive and negative hits.",
              size=9.2, color=gray)
     return fig
+
+
+def category_chart(tables):
+    """Compare category contributions to the change in pooled WAPE."""
+    labels = {
+        "automotivo": "Automotive", "bebes": "Baby", "beleza_saude": "Health and beauty",
+        "brinquedos": "Toys", "cama_mesa_banho": "Bed, table and bath", "cool_stuff": "Cool stuff",
+        "eletronicos": "Electronics", "esporte_lazer": "Sports and leisure",
+        "ferramentas_jardim": "Garden tools", "informatica_acessorios": "Computer accessories",
+        "moveis_decoracao": "Furniture and decor", "perfumaria": "Fragrance",
+        "relogios_presentes": "Watches and gifts", "telefonia": "Phones",
+        "utilidades_domesticas": "Housewares",
+    }
+    rows = tables["categories"].query("delay_weeks == 0").sort_values("contribution_pp")
+    delayed = tables["categories"].query("delay_weeks == 1").set_index("category").loc[rows.category]
+    change = rows.contribution_pp.sum()
+    ink, gray, teal, bronze, grid = "#102d40", "#536979", "#006f69", "#a34b17", "#dbe6e8"
+    fig = plt.figure(figsize=(12, 7.7), facecolor="#fcfdfc")
+    fig.text(.035, .925, "Does one category drive the forecast result?",
+             size=19, weight="bold", color=ink)
+    fig.text(.035, .873, "OLIST    /    Full review model minus order history    /    WAPE change in percentage points    /    26 weeks",
+             color=gray, size=10)
+    fig.text(.035, .786, "Contribution with the original cutoff", size=12, weight="bold", color=ink)
+    fig.text(.632, .786, "Change if we omit that category", size=12, weight="bold", color=ink)
+    fig.text(.035, .743, f"All 15 contributions sum to {change:+.3f} points.", size=10, color=gray)
+    left = fig.add_axes([.225, .182, .335, .527], facecolor="none")
+    right = fig.add_axes([.633, .182, .312, .527], facecolor="none")
+    y = range(len(rows))
+    for ax in [left, right]:
+        ax.set_ylim(-.6, len(rows) - .4)
+        ax.spines[:].set_visible(False)
+        ax.tick_params(length=0, pad=7, labelsize=9, colors=gray)
+        ax.set_axisbelow(True)
+        ax.grid(axis="x", color=grid, lw=.75)
+        ax.axvline(0, color=ink, lw=1)
+        ax.set_yticks(y)
+        ax.margins(x=.07)
+    left.set_yticklabels([labels[c] for c in rows.category])
+    left.barh(y, rows.contribution_pp, height=.55,
+              color=[teal if x < 0 else bronze for x in rows.contribution_pp])
+    right.set_yticklabels([])
+    right.grid(axis="y", color=grid, lw=.55)
+    right.hlines(y, rows.without_pp, delayed.without_pp, color="#99adb5", lw=1.2)
+    right.scatter(rows.without_pp, y, color=ink, s=45, edgecolor="white", zorder=3,
+                  label="Original cutoff")
+    right.scatter(delayed.without_pp, y, marker="D", color="#fcfdfc", s=24,
+                  edgecolor=ink, zorder=4, label="One extra week")
+    right.legend(loc="lower left", bbox_to_anchor=(-.048, 1.008), ncol=2, fontsize=9,
+                 columnspacing=1, handletextpad=.25, frameon=False, labelcolor=gray)
+    fig.text(.035, .081, "Negative values favor using reviews. Positive values favor order history alone.",
+             color=ink, size=10.5)
+    fig.text(.035, .037, "The right panel keeps forecasts fixed and removes the category from both the error and the order total.",
+             color=gray, size=9.5)
+    return fig
