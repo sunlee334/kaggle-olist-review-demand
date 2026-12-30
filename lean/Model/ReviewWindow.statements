@@ -1,0 +1,77 @@
+{
+  "format": 2,
+  "toolchain": "leanprover/lean4:v4.37.1",
+  "module": "Model.ReviewWindow",
+  "declarations": [
+    {
+      "name": "ReviewWindow.Exact",
+      "kind": "definition",
+      "type": "Int → Int → Int → Option (Int × Int) → Prop",
+      "typeHash": "7f5755ce4b4c309beda0d2d2c7d744f921dece7eda6f66585dc7393ae295b0eb",
+      "valueHash": "027b0cd2fd40f1c9fbba1afd254664a4c3935fc5f1e68e052e5093215d0de026"
+    },
+    {
+      "name": "ReviewWindow.Input",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "5d48b1cc6ef631e334d0db815fdae989c043da6e6ca7def4a5bf8f3af0ec1b7c"
+    },
+    {
+      "name": "ReviewWindow.badInputs",
+      "kind": "definition",
+      "type": "List ReviewWindow.Input",
+      "typeHash": "c7ca357412240cd0555a593c4cb48a6abf35b1ac84cd4d53eddf11cc2a9326e7",
+      "valueHash": "e5038cdffe28bf300add7a3f8de5f92d610789a9a63b282babe2209ec6703119"
+    },
+    {
+      "name": "ReviewWindow.boundary",
+      "kind": "definition",
+      "type": "List ReviewWindow.Input",
+      "typeHash": "c7ca357412240cd0555a593c4cb48a6abf35b1ac84cd4d53eddf11cc2a9326e7",
+      "valueHash": "98c920052cc1417f5e788877df41b04e5c7c5793643d87abb65d0318082e51bb"
+    },
+    {
+      "name": "ReviewWindow.features",
+      "kind": "definition",
+      "type": "Int → Int → Option (Int × Int)",
+      "typeHash": "c5a6997cb0bc5c38b33ce9c47bda3cc87e4a11df1a39a981b87c8a73dc19a285",
+      "valueHash": "da6f533eee48dade5f0af4c66d59ba065b1004df2aff5b8fb75bd21803c1dbf2"
+    },
+    {
+      "name": "ReviewWindow.generated",
+      "kind": "definition",
+      "type": "List ReviewWindow.Input",
+      "typeHash": "c7ca357412240cd0555a593c4cb48a6abf35b1ac84cd4d53eddf11cc2a9326e7",
+      "valueHash": "3538294519ef00fd4027007c69744a1173eac3a456f1e868048c059623328fa6"
+    },
+    {
+      "name": "ReviewWindow.instDecidableExact",
+      "kind": "definition",
+      "type": "(t d s : Int) → (bounds : Option (Int × Int)) → Decidable (ReviewWindow.Exact t d s bounds)",
+      "typeHash": "513eff28b727d298293bb2868d2a9baa519bbae14e383c53295037853ff35df1",
+      "valueHash": "8d3d2303114eed56f63a7b4545a0074fd49f124ec9abb3c8db5eb68d6fd469ec"
+    },
+    {
+      "name": "ReviewWindow.printVectors",
+      "kind": "definition",
+      "type": "List ReviewWindow.Input → IO Unit",
+      "typeHash": "bacd3efadbae88840314bf5ccfad72f9ae6ca4035f62eb63a3f1621dbf36f39c",
+      "valueHash": "bfef5f9d3b7d839629805f0533f2da880ec188a926578cfc282db7cffecc119a"
+    },
+    {
+      "name": "ReviewWindow.vectors",
+      "kind": "definition",
+      "type": "List ReviewWindow.Input",
+      "typeHash": "c7ca357412240cd0555a593c4cb48a6abf35b1ac84cd4d53eddf11cc2a9326e7",
+      "valueHash": "ca5aa7f514304b9d6f5a0aa6e42356a6283e12f5c15a9d4d97599d5a99cbb4a8"
+    },
+    {
+      "name": "ReviewWindow.window_exact",
+      "kind": "theorem",
+      "type": "∀ (t d s : Int), ReviewWindow.Exact t d s (ReviewWindow.features t d)",
+      "typeHash": "d44213a668d046e5fdd7408746a060f9327defa0a5af23d640373699fdcd52fc",
+      "valueHash": null
+    }
+  ]
+}
