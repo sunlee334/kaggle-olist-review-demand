@@ -162,26 +162,35 @@ def features(panel, delay):
     return x[x.index.get_level_values("week") >= WEEKS[5]].dropna()
 
 
-def backtest(data):
-    """Refit pooled category regressions each week, preserving paired weekly losses."""
+def backtest(data, *, include_categories=False):
+    """Refit weekly and optionally retain paired sales and aspects errors by category."""
     weeks = data.index.get_level_values("week")
-    dummies = pd.get_dummies(data.index.get_level_values("category"), dtype=float)
+    categories = data.index.get_level_values("category")
+    dummies = pd.get_dummies(categories, dtype=float)
     models = MODELS | TOPIC_MODELS if "product_rate" in data else MODELS
+    if include_categories and "aspects" not in models:
+        raise ValueError("Category comparisons require topic features")
     designs = {k: np.column_stack([data[cols], dummies]) for k, cols in models.items()}
     target = data.orders.to_numpy()
-    rows = []
+    rows, details = [], []
     for week in TEST_WEEKS:
         train, test = weeks < week, weeks == week
         observed = target[test]
-        row = dict(week=week, actual=observed.sum(),
-                   naive=np.abs(observed - data.mean4.to_numpy()[test]).sum())
+        errors = {"naive": np.abs(observed - data.mean4.to_numpy()[test])}
         for name, design in designs.items():
             model = make_pipeline(StandardScaler(), Ridge(alpha=10.0, solver="lsqr", tol=1e-12))
             model.fit(design[train], target[train])
             pred = model.predict(design[test]).clip(min=0)
-            row[name] = np.abs(observed - pred).sum()
-        rows.append(row)
-    return pd.DataFrame(rows)
+            errors[name] = np.abs(observed - pred)
+        rows.append(dict(week=week, actual=observed.sum(),
+                         **{name: loss.sum() for name, loss in errors.items()}))
+        if include_categories:
+            details.append(pd.DataFrame({
+                "week": week, "category": categories[test], "actual": observed,
+                "sales": errors["sales"], "aspects": errors["aspects"],
+            }))
+    weekly = pd.DataFrame(rows)
+    return (weekly, pd.concat(details, ignore_index=True)) if include_categories else weekly
 
 
 def contrast(weekly, block=4, draws=5000, seed=20261230, *, model="sentiment", reference="rating"):
@@ -194,6 +203,37 @@ def contrast(weekly, block=4, draws=5000, seed=20261230, *, model="sentiment", r
     take = rng.choice(runs, size=(draws, n_blocks), axis=0).reshape(draws, -1)[:, :len(weekly)]
     ratios = 100 * diff[take].sum(axis=1) / actual[take].sum(axis=1)
     return [100 * diff.sum() / actual.sum(), *np.quantile(ratios, [0.025, 0.975])]
+
+
+def category_scores(detail, delay):
+    """Decompose the pooled WAPE change and omit each category from scoring only."""
+    totals = detail.groupby("category", as_index=False)[["actual", "sales", "aspects"]].sum()
+    diff = totals.aspects - totals.sales
+    demand = totals.actual.sum()
+    return pd.DataFrame({
+        "delay_weeks": delay, "category": totals.category, "actual": totals.actual,
+        "sales_wape": 100 * totals.sales / totals.actual,
+        "aspects_wape": 100 * totals.aspects / totals.actual,
+        "contribution_pp": 100 * diff / demand,
+        "without_pp": 100 * (diff.sum() - diff) / (demand - totals.actual),
+    })
+
+
+def benchmark(weekly, delay):
+    """Compare the full review model with order history on the same forecast weeks."""
+    rows = []
+    for sample, blocks in ((weekly, (2, 4, 6, 8)), (weekly.iloc[:-1], (4,))):
+        demand = sample.actual.sum()
+        sales = 100 * sample.sales.sum() / demand
+        aspects = 100 * sample.aspects.sum() / demand
+        better = (sample.aspects < sample.sales).sum()
+        for block in blocks:
+            change = contrast(sample, block=block, model="aspects", reference="sales")
+            rows.append([delay, block, len(sample), sales, aspects, *change, better])
+    return pd.DataFrame(rows, columns=[
+        "delay_weeks", "block", "weeks", "sales_wape", "aspects_wape",
+        "delta_pp", "low_pp", "high_pp", "better_weeks",
+    ])
 
 
 def run(data_dir, out_dir):
@@ -212,9 +252,12 @@ def run(data_dir, out_dir):
     )
     n_categories = panel.index.get_level_values("category").nunique()
     metrics, contrasts, weekly, topic_contrasts = [], [], [], []
+    categories, benchmarks = [], []
     for delay in (0, 1):
-        losses = backtest(features(panel, delay))
+        losses, detail = backtest(features(panel, delay), include_categories=True)
         weekly.append(losses.assign(delay_weeks=delay))
+        categories.append(category_scores(detail, delay))
+        benchmarks.append(benchmark(losses, delay))
         for model in ["naive", *MODELS]:
             error = losses[model].sum()
             metrics.append([delay, model, 100 * error / losses.actual.sum(),
@@ -238,6 +281,8 @@ def run(data_dir, out_dir):
         "topic_contrasts": pd.DataFrame(topic_contrasts, columns=[
             "delay_weeks", "model", "reference", "wape_pct", "delta_pp", "low_pp", "high_pp"
         ]),
+        "categories": pd.concat(categories, ignore_index=True),
+        "benchmark": pd.concat(benchmarks, ignore_index=True),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, table in tables.items():
