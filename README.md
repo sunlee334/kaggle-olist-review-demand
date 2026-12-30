@@ -28,11 +28,34 @@ All three intervals include zero. The short evaluation period and the limited vo
 4. **Forecast one week ahead.** Each Monday, I refit the scaler and ridge regression using past observations. Each regression included category indicators, the previous four weekly order counts, and their mean. I added review counts, ratings, and sentiment in turn. The 26 weeks starting February 26, 2018, yielded 390 forecasts covering 32,003 order and category pairs.
 5. **Estimate uncertainty.** WAPE equals the sum of absolute errors divided by total observed orders, expressed as a percentage. I resampled weekly differences in absolute error and weekly order totals together in four-week blocks. The 95% interval uses the 2.5th and 97.5th percentiles of the WAPE differences across 5,000 draws. This approach keeps categories together within each week.
 
+## What if a customer loves the product but dislikes the delivery?
+
+For the invented review *Produto ótimo mas entrega péssima*, the overall score is zero. The topic rules give the product +1 and delivery −1. In the 26 evaluation weeks, adding separate scores improved 13 weekly forecasts and changed pooled WAPE by **+0.0073 percentage points** after accounting for mention rates.
+
+![In training, higher product and delivery scores coincided with higher overall stars. In evaluation, weekly forecast error fell in 13 of 26 weeks.](results/topics.png)
+
+The dictionary splits comments into clauses at punctuation and contrast words. A clause with cues for both topics stays unassigned. Each topic gets at most one sign per review. Its value is the sign of the net lexical count across eligible clauses. The distinction between topic identification and polarity follows [Pontiki et al.](https://aclanthology.org/S14-2004/).
+
+Of [31,765 comments](results/topic_coverage.csv), the rules detected product mentions in 10,663 and delivery mentions in 8,079. Both appeared in 2,668 comments. Only 53 received opposite nonzero signs. These are detections by a limited dictionary. The true prevalence of mixed opinions is unknown.
+
+In the [initial training period](results/topic_ratings.csv), reviews with negative and positive product scores averaged 1.84 and 4.55 stars. Delivery scores gave averages of 2.68 and 4.66 stars. These ratings describe the full experience and cannot validate a specific topic label.
+
+### Forecast comparisons
+
+Each row adds two topic polarity scores to an otherwise identical model with both topic mention rates, overall sentiment, ratings, review counts, and orders. The unit for changes and intervals is percentage points.
+
+| Extra delay | WAPE with mentions | WAPE with topic scores | Change | Pointwise 95% block interval |
+|---|---:|---:|---:|---:|
+| None | 20.6827% | 20.6900% | +0.0073 | −0.0395 to +0.0495 |
+| One week | 20.4485% | 20.4328% | −0.0157 | −0.0496 to +0.0163 |
+
+The [six exploratory contrasts](results/topic_contrasts.csv) separate mention frequency from sentiment. The [weekly errors](results/topic_weekly.csv) use the same forecast origins as the original study. Each bootstrap draw keeps the models paired and preserves all categories within a week. This [moving block approach](https://doi.org/10.1214/aos/1176347265) gives individual intervals. The comparisons share the same evaluation weeks.
+
 ## Limitations and next experiment
 
 Order volume dropped near the end of the dataset. [Sensitivity checks](results/stress.csv) gave the same interpretation when I excluded the final week or used blocks of 2, 4, 6, or 8 weeks. The intervals capture variation in the observed forecast errors. They exclude uncertainty about model selection.
 
-The next experiment should separate delivery complaints from product evaluations and validate sentiment scores against human labels on an independent sample of Portuguese reviews. Tuning the dictionary on these 26 weeks would require a new evaluation period.
+A next experiment should use independent Portuguese annotations to check both missed topics and polarity errors, especially when a clause has multiple subjects. Tuning the dictionary on these 26 weeks would require a new evaluation period.
 
 ## Reproduce the results
 
@@ -52,7 +75,7 @@ python build_notebook.py
 ```
 
 - [inputs.py](inputs.py) reads only the required files from the public Kaggle archive `olistbr/brazilian-ecommerce` v2 and verifies their SHA-256 checksums. If you already have the original ZIP, place it at `data/raw.zip`. Git excludes the raw archive and individual records.
-- [study.py](study.py) defines the analysis and model comparisons. [reproduce.py](reproduce.py) regenerates the aggregate CSV files and chart. [build_notebook.py](build_notebook.py) combines the code and commentary in one notebook and runs every cell. The last digits may vary across operating systems and numerical libraries.
+- [study.py](study.py) defines the analysis and model comparisons. [reproduce.py](reproduce.py) regenerates the aggregate CSV files and both charts. [build_notebook.py](build_notebook.py) combines the code and commentary in one notebook and runs every cell. The last digits may vary across operating systems and numerical libraries.
 - The [review timing checks](checks/README.md) document the proof of the weekly cutoff, comparisons with the Python implementation, and commands to repeat the checks.
 
 ### Run on Kaggle
@@ -61,4 +84,4 @@ Use **Add Input** to attach the original dataset, import [research.ipynb](resear
 
 ## Data and license
 
-Olist, [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), v2, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). This noncommercial study aligns orders and reviews by date and aggregates them by product category. The derived tables and chart carry the same CC BY-NC-SA 4.0 license.
+Olist, [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), v2, [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). This noncommercial study aligns orders and reviews by date and aggregates them by product category. The derived tables and charts carry the same CC BY-NC-SA 4.0 license.
