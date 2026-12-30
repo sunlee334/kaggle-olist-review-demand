@@ -34,6 +34,8 @@
 
 ## 재현 방법
 
+2026년 12월 30일에 [이 노트북](research.ipynb)의 저장된 출력을 지우고 Kaggle CPU 환경에서 Olist v2를 연결해 처음부터 실행했다. 감성 점수 추가에 따른 WAPE 변화는 +0.04372%p, 95% 블록 부트스트랩 구간은 −0.01641~+0.12585%p로 로컬 결과와 소수점 다섯째 자리까지 일치했다.
+
 [이 저장소](https://github.com/sunlee334/kaggle-olist-review-demand) 루트에서 Python 3.12와 curl을 사용한다.
 
 ```bash
