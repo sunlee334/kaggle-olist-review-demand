@@ -21,6 +21,18 @@ MODELS = {
     "rating": RATING,
     "sentiment": RATING + ["polarity"],
 }
+MENTIONS = MODELS["sentiment"] + ["product_rate", "delivery_rate"]
+TOPIC_MODELS = {
+    "mentions": MENTIONS,
+    "aspects": MENTIONS + ["product_polarity", "delivery_polarity"],
+}
+TOPIC_PAIRS = [("mentions", "sentiment"), ("aspects", "mentions"), ("aspects", "sentiment")]
+TOPIC_COUNTS = ["product", "delivery", "both", "opposed", "product_scored", "delivery_scored"]
+TOPICS = {
+    "product": set("produto produtos mercadoria mercadorias item itens material materiais acabamento".split()),
+    "delivery": set("entrega entregas entregou entregaram entregue entregues frete envio prazo prazos "
+                    "transportadora transporte correios".split()),
+}
 
 # Fixed exploratory word list, not a trained sentiment classifier.
 POSITIVE = set("""
@@ -36,10 +48,13 @@ reclamacao problema problemas faltando errado errada cancelado cancelada
 """.split())
 
 
-def polarity(text):
+def fold(text):
+    return unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
+
+
+def balance(folded):
     """Net lexical hits. Negation spans the next two words up to punctuation."""
-    folded = unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()
-    scores = []
+    score = 0
     previous = []
     for token in re.findall(r"[a-z]+|[.,!?;:]", folded):
         if not token.isalpha():
@@ -47,16 +62,43 @@ def polarity(text):
             continue
         sign = int(token in POSITIVE) - int(token in NEGATIVE)
         if sign:
-            scores.append(-sign if {"nao", "nunca", "sem"}.intersection(previous) else sign)
+            score += -sign if {"nao", "nunca", "sem"}.intersection(previous) else sign
         previous = (previous + [token])[-2:]
-    return float(np.sign(sum(scores)))
+    return score
+
+
+def polarity(text):
+    return float(np.sign(balance(fold(text))))
+
+
+def topic_signals(text):
+    """One sign per mentioned topic. A missing key means no unambiguous mention."""
+    totals = {}
+    for clause in re.split(r"[.,!?;:\n]+|\b(?:mas|porem|contudo|entretanto|todavia)\b", fold(text)):
+        words = set(re.findall(r"[a-z]+", clause))
+        found = [name for name, cues in TOPICS.items() if not cues.isdisjoint(words)]
+        if len(found) == 1:
+            topic = found[0]
+            totals[topic] = totals.get(topic, 0) + balance(clause)
+    return {topic: int(np.sign(value)) for topic, value in totals.items()}
 
 
 def week_start(timestamp):
     return timestamp.dt.to_period("W-SUN").dt.start_time
 
 
-def make_panel(orders, items, products, reviews, top=15):
+def topic_ratings(answers, signs):
+    """Compare topic scores with overall stars in the initial training window."""
+    training = answers.week.between(WEEKS[0], TEST_WEEKS[0], inclusive="left")
+    rows = []
+    for topic in TOPICS:
+        for sign in (-1, 0, 1):
+            stars = answers.loc[training & signs[topic].eq(sign), "review_score"]
+            rows.append([topic, sign, len(stars), stars.mean(), stars.le(2).mean()])
+    return pd.DataFrame(rows, columns=["topic", "polarity", "reviews", "mean_stars", "low_share"])
+
+
+def make_panel(orders, items, products, reviews, top=15, *, include_ratings=False):
     """Count distinct order/category pairs. Attribute reviews only when unambiguous."""
     pairs = (items.merge(products, on="product_id", how="left", validate="m:1")
              .rename(columns={"product_category_name": "category"})
@@ -79,12 +121,22 @@ def make_panel(orders, items, products, reviews, top=15):
     answers["signal"] = text.map(polarity)
     answers["matched"] = answers.signal.ne(0)
     answers["low"] = answers.review_score.le(2)
+    signs = pd.DataFrame(text.map(topic_signals).tolist(), index=answers.index,
+                         columns=list(TOPICS), dtype=float)
+    for topic in TOPICS:
+        answers[topic] = signs[topic].notna()
+        answers[f"{topic}_signal"] = signs[topic].fillna(0)
+        answers[f"{topic}_scored"] = signs[topic].abs().eq(1)
+    answers["both"] = signs.notna().all(axis=1)
+    answers["opposed"] = (signs["product"] * signs["delivery"]).eq(-1)
+    topic_sums = {k: (k, "sum") for k in TOPIC_COUNTS + ["product_signal", "delivery_signal"]}
     by_week = answers.groupby(["category", "week"]).agg(
         reviews=("review_score", "size"), comments=("comment", "sum"),
         stars=("review_score", "sum"), low=("low", "sum"),
-        signal=("signal", "sum"), nonzero=("matched", "sum"),
+        signal=("signal", "sum"), nonzero=("matched", "sum"), **topic_sums,
     )
-    return orders_weekly.rename("orders").to_frame().join(by_week).fillna(0)
+    panel = orders_weekly.rename("orders").to_frame().join(by_week).fillna(0)
+    return (panel, topic_ratings(answers, signs)) if include_ratings else panel
 
 
 def features(panel, delay):
@@ -102,6 +154,10 @@ def features(panel, delay):
     x["mean_rating"] = prior.stars / prior.reviews.clip(lower=1)
     x["low_share"] = prior.low / prior.reviews.clip(lower=1)
     x["polarity"] = prior.signal / prior.comments.clip(lower=1)
+    if "product" in prior:
+        for topic in TOPICS:
+            x[f"{topic}_rate"] = prior[topic] / prior.comments.clip(lower=1)
+            x[f"{topic}_polarity"] = prior[f"{topic}_signal"] / prior[topic].clip(lower=1)
     # Use the same burn-in for both review-delay scenarios.
     return x[x.index.get_level_values("week") >= WEEKS[5]].dropna()
 
@@ -110,7 +166,8 @@ def backtest(data):
     """Refit pooled category regressions each week, preserving paired weekly losses."""
     weeks = data.index.get_level_values("week")
     dummies = pd.get_dummies(data.index.get_level_values("category"), dtype=float)
-    designs = {k: np.column_stack([data[cols], dummies]) for k, cols in MODELS.items()}
+    models = MODELS | TOPIC_MODELS if "product_rate" in data else MODELS
+    designs = {k: np.column_stack([data[cols], dummies]) for k, cols in models.items()}
     target = data.orders.to_numpy()
     rows = []
     for week in TEST_WEEKS:
@@ -127,9 +184,9 @@ def backtest(data):
     return pd.DataFrame(rows)
 
 
-def contrast(weekly, block=4, draws=5000, seed=20261230):
-    """Sentiment minus rating in WAPE points. Pair weeks and preserve all categories."""
-    diff = (weekly.sentiment - weekly.rating).to_numpy()
+def contrast(weekly, block=4, draws=5000, seed=20261230, *, model="sentiment", reference="rating"):
+    """Change in WAPE points. Pair weeks and preserve all categories."""
+    diff = (weekly[model] - weekly[reference]).to_numpy()
     actual = weekly.actual.to_numpy()
     runs = np.lib.stride_tricks.sliding_window_view(np.arange(len(weekly)), block)
     n_blocks = int(np.ceil(len(weekly) / block))
@@ -145,15 +202,16 @@ def run(data_dir, out_dir):
         path = data_dir / f"olist_{table}_dataset.csv"
         return pd.read_csv(path, usecols=columns.split(), parse_dates=dates)
 
-    panel = make_panel(
+    panel, ratings = make_panel(
         read("orders", "order_id order_purchase_timestamp", ["order_purchase_timestamp"]),
         read("order_items", "order_id product_id"),
         read("products", "product_id product_category_name"),
         read("order_reviews", "order_id review_id review_score review_comment_title "
              "review_comment_message review_answer_timestamp", ["review_answer_timestamp"]),
+        include_ratings=True,
     )
     n_categories = panel.index.get_level_values("category").nunique()
-    metrics, contrasts, weekly = [], [], []
+    metrics, contrasts, weekly, topic_contrasts = [], [], [], []
     for delay in (0, 1):
         losses = backtest(features(panel, delay))
         weekly.append(losses.assign(delay_weeks=delay))
@@ -162,12 +220,24 @@ def run(data_dir, out_dir):
             metrics.append([delay, model, 100 * error / losses.actual.sum(),
                             error / (len(losses) * n_categories)])
         contrasts.append([delay, *contrast(losses)])
+        for model, reference in TOPIC_PAIRS:
+            wape = 100 * losses[model].sum() / losses.actual.sum()
+            change = contrast(losses, model=model, reference=reference)
+            topic_contrasts.append([delay, model, reference, wape, *change])
+    weekly = pd.concat(weekly, ignore_index=True)
     totals = panel.groupby(level="category")[["orders", "reviews", "comments", "nonzero"]].sum()
+    topics = panel.groupby(level="category")[["comments", *TOPIC_COUNTS]].sum()
     tables = {
-        "weekly": pd.concat(weekly, ignore_index=True),
+        "weekly": weekly.drop(columns=list(TOPIC_MODELS)),
         "metrics": pd.DataFrame(metrics, columns=["delay_weeks", "model", "wape_pct", "mae"]),
         "contrasts": pd.DataFrame(contrasts, columns=["delay_weeks", "delta_pp", "low_pp", "high_pp"]),
         "coverage": totals.astype(int).reset_index(),
+        "topic_coverage": topics.astype(int).reset_index(),
+        "topic_ratings": ratings,
+        "topic_weekly": weekly[["week", "delay_weeks", "actual", "sentiment", *TOPIC_MODELS]],
+        "topic_contrasts": pd.DataFrame(topic_contrasts, columns=[
+            "delay_weeks", "model", "reference", "wape_pct", "delta_pp", "low_pp", "high_pp"
+        ]),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, table in tables.items():
